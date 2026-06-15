@@ -713,6 +713,24 @@ bool Context::create_instance(const char * const *instance_ext, uint32_t instanc
 	}
 #endif
 
+	// On drivers that lack a native VK_KHR_synchronization2 implementation
+	// (e.g. older Adreno/Qualcomm drivers), enable the Khronos synchronization2
+	// emulation layer if it has been packaged alongside the app. Granite hard-
+	// requires synchronization2, so without this the device cannot be created.
+	if (!inherit_info)
+	{
+		const bool has_sync2_layer = find_if(begin(queried_layers), end(queried_layers),
+			[](const VkLayerProperties &e) -> bool {
+				return strcmp(e.layerName, "VK_LAYER_KHRONOS_synchronization2") == 0;
+			}) != end(queried_layers);
+
+		if (has_sync2_layer)
+		{
+			instance_layers.push_back("VK_LAYER_KHRONOS_synchronization2");
+			LOGI("Enabling VK_LAYER_KHRONOS_synchronization2 emulation layer.\n");
+		}
+	}
+
 	if (ext.supports_surface_capabilities2)
 	{
 		bool supports_khr = has_extension(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
